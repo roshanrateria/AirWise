@@ -92,7 +92,7 @@ export default function AdvisorPanel({ profile, telemetry }: AdvisorPanelProps) 
               void submitQuestion(sample);
             }}
             disabled={isAsking}
-            className="min-h-[36px] rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50"
+            className="min-h-[36px] rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
             {sample}
           </button>
@@ -111,12 +111,14 @@ export default function AdvisorPanel({ profile, telemetry }: AdvisorPanelProps) 
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="e.g., Should we run our kitchen fan longer tonight?"
             maxLength={400}
-            className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'advisor-error' : undefined}
+            className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           />
           <button
             type="submit"
             disabled={isAsking}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
             <Send className="h-4 w-4" aria-hidden="true" />
             <span>{isAsking ? 'Thinking...' : 'Ask Advisor'}</span>
@@ -126,6 +128,7 @@ export default function AdvisorPanel({ profile, telemetry }: AdvisorPanelProps) 
 
       {error && (
         <div
+          id="advisor-error"
           role="alert"
           className="mt-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900"
         >

@@ -227,6 +227,7 @@ export default function GuidanceSection({
                       <button
                         type="button"
                         aria-pressed={isDone}
+                        aria-label={`${isDone ? 'Committed' : 'Commit action'}: ${action.title}`}
                         onClick={() => onToggleAction(action.id)}
                         className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
                           isDone

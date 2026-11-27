@@ -147,13 +147,13 @@ export default function HouseholdProfilePanel({
             placeholder="e.g., Beijing, Milan, Denver"
             aria-invalid={searchError ? true : undefined}
             aria-describedby={searchError ? 'city-search-error' : undefined}
-            className="min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
+            className="min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           />
           <button
             type="submit"
             disabled={isSearching}
             aria-label="Search city"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 shrink-0"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
             <Search className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isSearching ? '...' : 'Find'}</span>
@@ -165,7 +165,10 @@ export default function HouseholdProfilePanel({
           </p>
         )}
         {searchResults.length > 0 && (
-          <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-slate-50">
+          <ul
+            aria-label="Matching cities"
+            className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-slate-50"
+          >
             {searchResults.map((city) => (
               <li key={city.id}>
                 <button
@@ -175,7 +178,7 @@ export default function HouseholdProfilePanel({
                     setSearchResults([]);
                     setSearchQuery('');
                   }}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 hover:bg-white"
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
                 >
                   <MapPin className="h-3.5 w-3.5 text-teal-700 shrink-0" aria-hidden="true" />
                   <span className="font-medium text-slate-900">{city.cityName}</span>
@@ -205,7 +208,7 @@ export default function HouseholdProfilePanel({
                 householdSize: Math.min(12, Math.max(1, Number(e.target.value) || 1)),
               })
             }
-            className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-200 px-3 py-2 font-mono-tabular text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+            className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-200 px-3 py-2 font-mono-tabular text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           />
         </div>
         <div>
@@ -224,7 +227,7 @@ export default function HouseholdProfilePanel({
                 commuteDistanceKm: Math.min(150, Math.max(0, Number(e.target.value) || 0)),
               })
             }
-            className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-200 px-3 py-2 font-mono-tabular text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+            className="mt-1.5 min-h-[40px] w-full rounded-lg border border-slate-200 px-3 py-2 font-mono-tabular text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           />
         </div>
       </div>
@@ -268,7 +271,7 @@ export default function HouseholdProfilePanel({
             onChange={(e) =>
               onChangeProfile({ ...profile, commuteMode: e.target.value as CommuteMode })
             }
-            className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+            className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
           >
             <option value="car_solo">Solo Petrol / Diesel Car</option>
             <option value="car_ev">Electric / Plug-In Hybrid</option>
@@ -289,7 +292,7 @@ export default function HouseholdProfilePanel({
               onChange={(e) =>
                 onChangeProfile({ ...profile, cookingFuel: e.target.value as CookingFuel })
               }
-              className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+              className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             >
               <option value="gas">Gas Stove</option>
               <option value="induction_electric">Induction / Electric</option>
@@ -307,7 +310,7 @@ export default function HouseholdProfilePanel({
               onChange={(e) =>
                 onChangeProfile({ ...profile, heatingType: e.target.value as HeatingType })
               }
-              className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+              className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             >
               <option value="space_heater">Electric Space Heater</option>
               <option value="electric_heat_pump">Heat Pump</option>
@@ -331,7 +334,7 @@ export default function HouseholdProfilePanel({
                   windowDraftLevel: e.target.value as WindowDraftLevel,
                 })
               }
-              className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none"
+              className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
             >
               <option value="sealed">Tight / Weatherstripped</option>
               <option value="moderate">Average Sealing</option>
@@ -340,8 +343,12 @@ export default function HouseholdProfilePanel({
           </div>
 
           <div className="flex items-end">
-            <label className="flex min-h-[42px] w-full cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 hover:bg-slate-100">
+            <label
+              htmlFor="hepa-purifier-toggle"
+              className="flex min-h-[42px] w-full cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 hover:bg-slate-100 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-teal-700"
+            >
               <input
+                id="hepa-purifier-toggle"
                 type="checkbox"
                 checked={profile.hasHepaPurifier}
                 onChange={(e) =>

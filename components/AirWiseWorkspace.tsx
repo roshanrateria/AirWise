@@ -8,7 +8,7 @@ import HouseholdProfilePanel from './HouseholdProfilePanel';
 import ImpactLedger from './ImpactLedger';
 import TelemetryOverview from './TelemetryOverview';
 import TopBar from './TopBar';
-import { sanitizeHouseholdProfile } from '@/lib/airQuality';
+import { sanitizeGuidancePlan, sanitizeHouseholdProfile } from '@/lib/airQuality';
 import { CITY_PRESETS, DEFAULT_HOUSEHOLD_PROFILE } from '@/lib/cities';
 import type { AirQualityTelemetry, GuidancePlan, HouseholdProfile } from '@/lib/types';
 
@@ -144,10 +144,10 @@ export default function AirWiseWorkspace() {
 
         const savedPlan = localStorage.getItem(PLAN_STORAGE_KEY);
         if (savedPlan) {
-          const parsedPlan = JSON.parse(savedPlan) as GuidancePlan;
-          if (parsedPlan && Array.isArray(parsedPlan.actions) && parsedPlan.actions.length > 0) {
-            cachedPlan = parsedPlan;
-            setPlan(parsedPlan);
+          const sanitizedPlan = sanitizeGuidancePlan(JSON.parse(savedPlan));
+          if (sanitizedPlan) {
+            cachedPlan = sanitizedPlan;
+            setPlan(sanitizedPlan);
           }
         }
       } catch {

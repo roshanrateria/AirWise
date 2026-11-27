@@ -73,10 +73,10 @@ Browser Client (Next.js App Router + React 19)
   - `GEMINI_API_KEY` is accessed strictly in server-side modules (`lib/gemini.ts`) and never exposed to client bundles.
   - All API routes wrap JSON parsing safely (`400 Bad Request` on malformed payloads) and validate/clamp all inputs using `sanitizeHouseholdProfile` and `sanitizeTelemetry` in `lib/airQuality.ts`.
   - Security headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`) are configured in `next.config.ts`.
-  - `localStorage` hydration passes through `sanitizeHouseholdProfile` to prevent crashes from corrupted or partial browser state.
+  - `localStorage` hydration passes through `sanitizeHouseholdProfile` and `sanitizeGuidancePlan` to prevent crashes from corrupted or partial browser state.
 - **Efficiency**:
   - Uses `gemini-3.1-flash-lite` with compact structured prompts, JSON `responseSchema`, and `maxOutputTokens` caps to minimize token cost and latency.
-  - Caches Open-Meteo telemetry responses for 5 minutes (bounded LRU-style 100-entry `Map`) and guards client async updates with sequence counters to avoid stale renders.
+  - Caches Open-Meteo telemetry responses for 5 minutes (`TelemetryCache` in `lib/telemetry.ts`, bounded LRU 100-entry `Map`) and guards client async updates with sequence counters to avoid stale renders.
 - **Accessibility**:
   - Includes a `Skip to main content` link, `aria-live="polite"` status announcements, semantic `<fieldset>`/`<legend>` groupings, and full `role="tablist"` / `role="tab"` / `role="tabpanel"` keyboard arrow navigation (`ArrowLeft`, `ArrowRight`, `Home`, `End`).
   - Never signals air quality state by color alone (every AQI tier pairs color with an icon and explicit text label).
@@ -104,11 +104,11 @@ Browser Client (Next.js App Router + React 19)
 # Install dependencies
 npm install
 
-# Run deterministic unit tests (classification, inversion risk, ventilation window, indoor math, sanitizers)
-npx --yes tsx --test lib/airQuality.test.ts
+# Run automated test suite (23 tests across air quality math, presets, telemetry, Gemini helpers, and API routes)
+npm test
 
 # Run TypeScript type check & ESLint
-npx tsc --noEmit
+npm run typecheck
 npm run lint
 
 # Build for production

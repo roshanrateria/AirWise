@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sanitizeHouseholdProfile, sanitizeTelemetry } from '@/lib/airQuality';
-import { generateTailoredGuidance } from '@/lib/gemini';
+import { GeminiServiceError, generateTailoredGuidance } from '@/lib/gemini';
 
 export async function POST(req: NextRequest) {
   let body: { profile?: unknown; telemetry?: unknown };
@@ -24,9 +24,11 @@ export async function POST(req: NextRequest) {
     const plan = await generateTailoredGuidance(profile, telemetry);
     return NextResponse.json({ plan });
   } catch (err) {
+    if (err instanceof GeminiServiceError) {
+      return NextResponse.json({ error: err.message }, { status: err.statusCode });
+    }
     const message =
       err instanceof Error ? err.message : 'Unable to generate guidance from the AI service.';
-    const status = message.includes('GEMINI_API_KEY') ? 503 : 502;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json({ error: message }, { status: 502 });
   }
 }

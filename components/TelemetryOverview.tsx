@@ -345,6 +345,9 @@ export default function TelemetryOverview({
                 className="mt-3 max-h-56 overflow-y-auto rounded-lg border border-slate-200"
               >
                 <table className="w-full text-left text-xs">
+                  <caption className="sr-only">
+                    Hourly PM2.5, US AQI, and NO2 breakdown for {telemetry.cityName}
+                  </caption>
                   <thead className="sticky top-0 bg-slate-100 text-slate-700">
                     <tr>
                       <th scope="col" className="px-3 py-2 font-medium">

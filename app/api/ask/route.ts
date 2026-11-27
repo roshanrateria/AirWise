@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sanitizeHouseholdProfile, sanitizeTelemetry } from '@/lib/airQuality';
-import { askAirQualityAdvisor } from '@/lib/gemini';
+import { askAirQualityAdvisor, GeminiServiceError } from '@/lib/gemini';
 
 export async function POST(req: NextRequest) {
   let body: { question?: unknown; profile?: unknown; telemetry?: unknown };
@@ -37,9 +37,11 @@ export async function POST(req: NextRequest) {
     const result = await askAirQualityAdvisor(question, profile, telemetry);
     return NextResponse.json({ result });
   } catch (err) {
+    if (err instanceof GeminiServiceError) {
+      return NextResponse.json({ error: err.message }, { status: err.statusCode });
+    }
     const message =
       err instanceof Error ? err.message : 'Unable to reach the AI advisor right now.';
-    const status = message.includes('GEMINI_API_KEY') ? 503 : 502;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json({ error: message }, { status: 502 });
   }
 }

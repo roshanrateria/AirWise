@@ -4,6 +4,8 @@ import type {
   CommuteMode,
   CookingFuel,
   GuidanceAction,
+  GuidanceCategory,
+  GuidancePlan,
   HeatingType,
   HourlyAirPoint,
   HouseholdProfile,
@@ -441,4 +443,109 @@ export function sanitizeTelemetry(input: unknown): AirQualityTelemetry | null {
     hourly,
   };
 }
+
+const VALID_CATEGORIES = new Set<GuidanceCategory>(['routine', 'indoor', 'alternative']);
+
+/**
+ * Validates and sanitizes a persisted GuidancePlan loaded from browser storage or external payloads.
+ */
+export function sanitizeGuidancePlan(input: unknown): GuidancePlan | null {
+  if (!input || typeof input !== 'object') return null;
+  const obj = input as Record<string, unknown>;
+
+  if (
+    typeof obj.headline !== 'string' ||
+    !obj.headline.trim() ||
+    !Array.isArray(obj.actions) ||
+    obj.actions.length === 0
+  ) {
+    return null;
+  }
+
+  const usedIds = new Set<string>();
+  const actions: GuidanceAction[] = obj.actions
+    .slice(0, 12)
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .filter((a) => typeof a.title === 'string' && a.title.trim().length > 0)
+    .map((a, idx) => {
+      const baseId =
+        typeof a.id === 'string' && a.id.trim().length > 0
+          ? a.id.trim().slice(0, 48)
+          : `action-${idx + 1}`;
+      const id = usedIds.has(baseId) ? `${baseId}-${idx + 1}` : baseId;
+      usedIds.add(id);
+
+      const category: GuidanceCategory =
+        typeof a.category === 'string' && VALID_CATEGORIES.has(a.category as GuidanceCategory)
+          ? (a.category as GuidanceCategory)
+          : 'routine';
+
+      const difficulty: GuidanceAction['difficulty'] =
+        a.difficulty === 'Zero-Cost' ||
+        a.difficulty === 'Low-Cost' ||
+        a.difficulty === 'Habit Shift'
+          ? a.difficulty
+          : 'Zero-Cost';
+
+      const rawPct = typeof a.exposureReductionPct === 'number' ? a.exposureReductionPct : 15;
+      const rawCo2 = typeof a.co2eSavedKgPerDay === 'number' ? a.co2eSavedKgPerDay : 0.2;
+      const rawPm = typeof a.pm25AvoidedMgPerDay === 'number' ? a.pm25AvoidedMgPerDay : 15;
+
+      return {
+        id,
+        category,
+        title: (a.title as string).trim().slice(0, 120),
+        timeWindow:
+          typeof a.timeWindow === 'string' && a.timeWindow.trim()
+            ? a.timeWindow.trim().slice(0, 60)
+            : 'Today',
+        steps:
+          typeof a.steps === 'string' && a.steps.trim()
+            ? a.steps.trim().slice(0, 500)
+            : 'Follow recommended timing guidance.',
+        directImpact:
+          typeof a.directImpact === 'string' && a.directImpact.trim()
+            ? a.directImpact.trim().slice(0, 400)
+            : 'Reduces household fine-particulate exposure.',
+        healthBenefit:
+          typeof a.healthBenefit === 'string' && a.healthBenefit.trim()
+            ? a.healthBenefit.trim().slice(0, 400)
+            : 'Supports respiratory protection during smog peaks.',
+        emissionSavings:
+          typeof a.emissionSavings === 'string' && a.emissionSavings.trim()
+            ? a.emissionSavings.trim().slice(0, 400)
+            : 'Cuts daily emissions.',
+        exposureReductionPct: Math.min(60, Math.max(0, Math.round(Number.isFinite(rawPct) ? rawPct : 15))),
+        co2eSavedKgPerDay: Math.min(12, Math.max(0, Math.round((Number.isFinite(rawCo2) ? rawCo2 : 0.2) * 10) / 10)),
+        pm25AvoidedMgPerDay: Math.min(450, Math.max(0, Math.round(Number.isFinite(rawPm) ? rawPm : 15))),
+        difficulty,
+      };
+    });
+
+  if (actions.length === 0) return null;
+
+  return {
+    headline: obj.headline.trim().slice(0, 240),
+    inversionExplanation:
+      typeof obj.inversionExplanation === 'string' ? obj.inversionExplanation.trim().slice(0, 500) : '',
+    bestVentilationWindow:
+      typeof obj.bestVentilationWindow === 'string' ? obj.bestVentilationWindow.trim().slice(0, 500) : '',
+    outdoorSafetySummary:
+      typeof obj.outdoorSafetySummary === 'string' ? obj.outdoorSafetySummary.trim().slice(0, 500) : '',
+    communityMultiplierNote:
+      typeof obj.communityMultiplierNote === 'string'
+        ? obj.communityMultiplierNote.trim().slice(0, 500)
+        : '',
+    actions,
+    modelUsed:
+      typeof obj.modelUsed === 'string' && obj.modelUsed.trim()
+        ? obj.modelUsed.trim().slice(0, 64)
+        : 'gemini-3.1-flash-lite',
+    generatedAt:
+      typeof obj.generatedAt === 'string' && obj.generatedAt.trim()
+        ? obj.generatedAt.trim().slice(0, 40)
+        : '2026-11-27T08:00:00.000Z',
+  };
+}
+
 
