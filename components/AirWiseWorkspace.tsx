@@ -1,251 +1,31 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
+import { useAirWiseController } from '@/hooks/useAirWiseController';
 import AdvisorPanel from './AdvisorPanel';
 import GuidanceSection from './GuidanceSection';
 import HouseholdProfilePanel from './HouseholdProfilePanel';
 import ImpactLedger from './ImpactLedger';
 import TelemetryOverview from './TelemetryOverview';
 import TopBar from './TopBar';
-import { sanitizeGuidancePlan, sanitizeHouseholdProfile } from '@/lib/airQuality';
-import { CITY_PRESETS, DEFAULT_HOUSEHOLD_PROFILE } from '@/lib/cities';
-import type { AirQualityTelemetry, GuidancePlan, HouseholdProfile } from '@/lib/types';
-
-const PROFILE_STORAGE_KEY = 'airwise_profile_v1';
-const CHECKED_STORAGE_KEY = 'airwise_checked_v1';
-const PLAN_STORAGE_KEY = 'airwise_plan_v1';
-
-const INITIAL_TELEMETRY: AirQualityTelemetry = {
-  ...CITY_PRESETS[0].baselineTelemetry,
-  updatedAt: '2026-11-27T08:00:00.000Z',
-  source: 'regional-baseline',
-};
 
 export default function AirWiseWorkspace() {
-  const [profile, setProfile] = useState<HouseholdProfile>(DEFAULT_HOUSEHOLD_PROFILE);
-  const [telemetry, setTelemetry] = useState<AirQualityTelemetry>(INITIAL_TELEMETRY);
-  const [plan, setPlan] = useState<GuidancePlan | null>(null);
-  const [checkedIds, setCheckedIds] = useState<string[]>([]);
-  const [isFetchingTelemetry, setIsFetchingTelemetry] = useState(false);
-  const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
-  const [guidanceError, setGuidanceError] = useState<string | null>(null);
-  const [hasHydrated, setHasHydrated] = useState(false);
-
-  const guidanceSeqRef = useRef(0);
-  const citySeqRef = useRef(0);
-
-  const generateGuidance = useCallback(
-    async (targetProfile: HouseholdProfile, targetTelemetry: AirQualityTelemetry) => {
-      const seq = ++guidanceSeqRef.current;
-      setIsGeneratingPlan(true);
-      setGuidanceError(null);
-      try {
-        const res = await fetch('/api/guidance', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            profile: targetProfile,
-            telemetry: targetTelemetry,
-          }),
-        });
-        const data = (await res.json()) as { plan?: GuidancePlan; error?: string };
-        if (seq !== guidanceSeqRef.current) return;
-        if (!res.ok || !data.plan) {
-          setGuidanceError(data.error ?? 'Failed to generate air quality guidance.');
-          return;
-        }
-        setPlan(data.plan);
-        try {
-          localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(data.plan));
-        } catch {
-          // Ignore storage quota errors
-        }
-      } catch {
-        if (seq === guidanceSeqRef.current) {
-          setGuidanceError('Network error while generating tailored guidance.');
-        }
-      } finally {
-        if (seq === guidanceSeqRef.current) {
-          setIsGeneratingPlan(false);
-        }
-      }
-    },
-    []
-  );
-
-  const fetchTelemetryForCity = useCallback(
-    async (
-      lat: number,
-      lon: number,
-      cityName: string,
-      country: string,
-      shouldRefreshPlan: boolean,
-      activeProfile: HouseholdProfile,
-      fallbackTelemetry: AirQualityTelemetry
-    ) => {
-      const seq = ++citySeqRef.current;
-      setIsFetchingTelemetry(true);
-      let nextTelemetry: AirQualityTelemetry = fallbackTelemetry;
-      try {
-        const url = `/api/air-quality?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(
-          lon
-        )}&city=${encodeURIComponent(cityName)}&country=${encodeURIComponent(country)}`;
-        const res = await fetch(url);
-        const data = (await res.json()) as { telemetry?: AirQualityTelemetry };
-        if (seq !== citySeqRef.current) return;
-        if (res.ok && data.telemetry) {
-          nextTelemetry = data.telemetry;
-          setTelemetry(nextTelemetry);
-        }
-      } catch {
-        // Keep fallback telemetry if offline
-      } finally {
-        if (seq === citySeqRef.current) {
-          setIsFetchingTelemetry(false);
-        }
-      }
-
-      if (seq === citySeqRef.current && shouldRefreshPlan) {
-        await generateGuidance(activeProfile, nextTelemetry);
-      }
-    },
-    [generateGuidance]
-  );
-
-  // Hydrate saved profile & commitments asynchronously on mount, then fetch live telemetry + initial plan
-  const didInitRef = useRef(false);
-  useEffect(() => {
-    if (didInitRef.current) return;
-    didInitRef.current = true;
-
-    async function initWorkspace() {
-      await Promise.resolve();
-      let initialProfile = DEFAULT_HOUSEHOLD_PROFILE;
-      let cachedPlan: GuidancePlan | null = null;
-
-      try {
-        const savedProfile = localStorage.getItem(PROFILE_STORAGE_KEY);
-        if (savedProfile) {
-          const sanitized = sanitizeHouseholdProfile(JSON.parse(savedProfile));
-          if (sanitized) {
-            initialProfile = sanitized;
-            setProfile(sanitized);
-          }
-        }
-
-        const savedChecked = localStorage.getItem(CHECKED_STORAGE_KEY);
-        if (savedChecked) {
-          const parsedIds = JSON.parse(savedChecked);
-          if (Array.isArray(parsedIds)) {
-            setCheckedIds(parsedIds.filter((id): id is string => typeof id === 'string'));
-          }
-        }
-
-        const savedPlan = localStorage.getItem(PLAN_STORAGE_KEY);
-        if (savedPlan) {
-          const sanitizedPlan = sanitizeGuidancePlan(JSON.parse(savedPlan));
-          if (sanitizedPlan) {
-            cachedPlan = sanitizedPlan;
-            setPlan(sanitizedPlan);
-          }
-        }
-      } catch {
-        // Ignore malformed localStorage
-      }
-
-      setHasHydrated(true);
-      await fetchTelemetryForCity(
-        initialProfile.latitude,
-        initialProfile.longitude,
-        initialProfile.cityName,
-        initialProfile.country,
-        !cachedPlan,
-        initialProfile,
-        INITIAL_TELEMETRY
-      );
-    }
-
-    void initWorkspace();
-  }, [fetchTelemetryForCity]);
-
-  function handleProfileChange(next: HouseholdProfile) {
-    setProfile(next);
-    try {
-      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
-  }
-
-  function handleSelectCity(city: {
-    id: string;
-    cityName: string;
-    country: string;
-    latitude: number;
-    longitude: number;
-  }) {
-    const nextProfile: HouseholdProfile = {
-      ...profile,
-      cityId: city.id,
-      cityName: city.cityName,
-      country: city.country,
-      latitude: city.latitude,
-      longitude: city.longitude,
-    };
-    handleProfileChange(nextProfile);
-    setCheckedIds([]);
-    try {
-      localStorage.setItem(CHECKED_STORAGE_KEY, JSON.stringify([]));
-    } catch {
-      // Ignore
-    }
-    void fetchTelemetryForCity(
-      city.latitude,
-      city.longitude,
-      city.cityName,
-      city.country,
-      true,
-      nextProfile,
-      telemetry
-    );
-  }
-
-  function handleToggleAction(id: string) {
-    setCheckedIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
-      try {
-        localStorage.setItem(CHECKED_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore
-      }
-      return next;
-    });
-  }
-
-  function handleSelectAllActions() {
-    if (!plan) return;
-    const allIds = plan.actions.map((a) => a.id);
-    setCheckedIds(allIds);
-    try {
-      localStorage.setItem(CHECKED_STORAGE_KEY, JSON.stringify(allIds));
-    } catch {
-      // Ignore
-    }
-  }
-
-  function handleClearAllActions() {
-    setCheckedIds([]);
-    try {
-      localStorage.setItem(CHECKED_STORAGE_KEY, JSON.stringify([]));
-    } catch {
-      // Ignore
-    }
-  }
-
-  function handleManualGenerate() {
-    void generateGuidance(profile, telemetry);
-  }
+  const {
+    profile,
+    telemetry,
+    plan,
+    checkedIds,
+    isFetchingTelemetry,
+    isGeneratingPlan,
+    guidanceError,
+    hasHydrated,
+    handleProfileChange,
+    handleSelectCity,
+    handleToggleAction,
+    handleSelectAllActions,
+    handleClearAllActions,
+    handleManualGenerate,
+  } = useAirWiseController();
 
   return (
     <div id="top" className="min-h-screen flex flex-col bg-slate-50">
@@ -269,7 +49,6 @@ export default function AirWiseWorkspace() {
       <TopBar isGenerating={isGeneratingPlan} onGenerate={handleManualGenerate} />
 
       <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
-        {/* Clean Editorial Intro */}
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -292,7 +71,6 @@ export default function AirWiseWorkspace() {
           </p>
         </motion.div>
 
-        {/* Main 2-column Responsive Workspace */}
         <div
           className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start"
           data-hydrated={hasHydrated ? 'true' : 'false'}

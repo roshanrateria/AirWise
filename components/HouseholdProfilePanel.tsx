@@ -1,8 +1,16 @@
 'use client';
 
-import { useState } from 'react';
 import { MapPin, Search, SlidersHorizontal } from 'lucide-react';
+import { useCitySearchController } from '@/hooks/useCitySearchController';
+import type { CitySelection } from '@/hooks/useAirWiseController';
 import { CITY_PRESETS } from '@/lib/cities';
+import {
+  COMMUTE_MODE_OPTIONS,
+  COOKING_FUEL_OPTIONS,
+  HEATING_TYPE_OPTIONS,
+  SENSITIVE_GROUP_OPTIONS,
+  WINDOW_DRAFT_OPTIONS,
+} from '@/lib/constants/profileOptions';
 import type {
   CommuteMode,
   CookingFuel,
@@ -12,29 +20,49 @@ import type {
   WindowDraftLevel,
 } from '@/lib/types';
 
-interface CitySearchResult {
-  id: string;
-  cityName: string;
-  country: string;
-  latitude: number;
-  longitude: number;
-}
-
 interface HouseholdProfilePanelProps {
   profile: HouseholdProfile;
   onChangeProfile: (next: HouseholdProfile) => void;
-  onSelectCity: (city: CitySearchResult) => void;
+  onSelectCity: (city: CitySelection) => void;
   onGenerate: () => void;
   isGenerating: boolean;
 }
 
-const SENSITIVE_GROUP_OPTIONS: Array<{ id: SensitiveGroup; label: string }> = [
-  { id: 'children', label: 'Young Children' },
-  { id: 'elderly', label: 'Older Adults' },
-  { id: 'asthma', label: 'Asthma / Respiratory' },
-  { id: 'pregnant', label: 'Pregnancy' },
-  { id: 'outdoor_worker', label: 'Outdoor Commuter' },
-];
+interface SelectFieldProps<T extends string> {
+  id: string;
+  label: string;
+  value: T;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  onChange: (next: T) => void;
+}
+
+function SelectField<T extends string>({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+}: SelectFieldProps<T>) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-xs font-medium text-slate-600">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value as T)}
+        className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+      >
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
 
 export default function HouseholdProfilePanel({
   profile,
@@ -43,37 +71,19 @@ export default function HouseholdProfilePanel({
   onGenerate,
   isGenerating,
 }: HouseholdProfilePanelProps) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<CitySearchResult[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchError, setSearchError] = useState<string | null>(null);
+  const {
+    searchQuery,
+    setSearchQuery,
+    searchResults,
+    isSearching,
+    searchError,
+    submitSearch,
+    clearResults,
+  } = useCitySearchController();
 
-  async function handleCitySearch(e: React.FormEvent) {
+  function handleCitySearch(e: React.FormEvent) {
     e.preventDefault();
-    const trimmed = searchQuery.trim();
-    if (trimmed.length < 2) {
-      setSearchError('Enter at least 2 characters to search a city.');
-      return;
-    }
-    setIsSearching(true);
-    setSearchError(null);
-    try {
-      const res = await fetch(`/api/air-quality?q=${encodeURIComponent(trimmed)}`);
-      const data = (await res.json()) as { results?: CitySearchResult[]; error?: string };
-      if (!res.ok) {
-        setSearchError(data.error ?? 'Could not search cities.');
-        setSearchResults([]);
-      } else {
-        setSearchResults(data.results ?? []);
-        if ((data.results ?? []).length === 0) {
-          setSearchError(`No cities found matching "${trimmed}".`);
-        }
-      }
-    } catch {
-      setSearchError('City search is temporarily unavailable.');
-    } finally {
-      setIsSearching(false);
-    }
+    void submitSearch();
   }
 
   function toggleSensitiveGroup(group: SensitiveGroup) {
@@ -98,7 +108,6 @@ export default function HouseholdProfilePanel({
         </div>
       </div>
 
-      {/* Quick Winter Smog City Presets */}
       <fieldset className="mt-4">
         <legend className="block text-xs font-medium text-slate-600">
           Winter Smog City Presets
@@ -133,7 +142,6 @@ export default function HouseholdProfilePanel({
         </div>
       </fieldset>
 
-      {/* Custom City Search */}
       <form onSubmit={handleCitySearch} className="mt-4">
         <label htmlFor="city-search-input" className="block text-xs font-medium text-slate-600">
           Or Search Any City Worldwide
@@ -175,8 +183,7 @@ export default function HouseholdProfilePanel({
                   type="button"
                   onClick={() => {
                     onSelectCity(city);
-                    setSearchResults([]);
-                    setSearchQuery('');
+                    clearResults();
                   }}
                   className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
                 >
@@ -190,7 +197,6 @@ export default function HouseholdProfilePanel({
         )}
       </form>
 
-      {/* Household Size & Commute Distance */}
       <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
         <div>
           <label htmlFor="household-size" className="block text-xs font-medium text-slate-600">
@@ -232,7 +238,6 @@ export default function HouseholdProfilePanel({
         </div>
       </div>
 
-      {/* Sensitive Groups */}
       <fieldset className="mt-4">
         <legend className="block text-xs font-medium text-slate-600">
           Sensitive Household Members
@@ -259,88 +264,40 @@ export default function HouseholdProfilePanel({
         </div>
       </fieldset>
 
-      {/* Commute, Cooking, Heating, Windows */}
       <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
-        <div>
-          <label htmlFor="commute-mode" className="block text-xs font-medium text-slate-600">
-            Primary Daily Commute
-          </label>
-          <select
-            id="commute-mode"
-            value={profile.commuteMode}
-            onChange={(e) =>
-              onChangeProfile({ ...profile, commuteMode: e.target.value as CommuteMode })
-            }
-            className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-          >
-            <option value="car_solo">Solo Petrol / Diesel Car</option>
-            <option value="car_ev">Electric / Plug-In Hybrid</option>
-            <option value="transit">Metro / Bus Transit</option>
-            <option value="bike_walk">Walking / Cycling</option>
-            <option value="wfh">Work / Study from Home</option>
-          </select>
+        <SelectField<CommuteMode>
+          id="commute-mode"
+          label="Primary Daily Commute"
+          value={profile.commuteMode}
+          options={COMMUTE_MODE_OPTIONS}
+          onChange={(commuteMode) => onChangeProfile({ ...profile, commuteMode })}
+        />
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
+          <SelectField<CookingFuel>
+            id="cooking-fuel"
+            label="Cooking Fuel"
+            value={profile.cookingFuel}
+            options={COOKING_FUEL_OPTIONS}
+            onChange={(cookingFuel) => onChangeProfile({ ...profile, cookingFuel })}
+          />
+          <SelectField<HeatingType>
+            id="heating-type"
+            label="Home Heating"
+            value={profile.heatingType}
+            options={HEATING_TYPE_OPTIONS}
+            onChange={(heatingType) => onChangeProfile({ ...profile, heatingType })}
+          />
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
-          <div>
-            <label htmlFor="cooking-fuel" className="block text-xs font-medium text-slate-600">
-              Cooking Fuel
-            </label>
-            <select
-              id="cooking-fuel"
-              value={profile.cookingFuel}
-              onChange={(e) =>
-                onChangeProfile({ ...profile, cookingFuel: e.target.value as CookingFuel })
-              }
-              className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            >
-              <option value="gas">Gas Stove</option>
-              <option value="induction_electric">Induction / Electric</option>
-              <option value="solid_wood_coal">Wood / Charcoal</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="heating-type" className="block text-xs font-medium text-slate-600">
-              Home Heating
-            </label>
-            <select
-              id="heating-type"
-              value={profile.heatingType}
-              onChange={(e) =>
-                onChangeProfile({ ...profile, heatingType: e.target.value as HeatingType })
-              }
-              className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            >
-              <option value="space_heater">Electric Space Heater</option>
-              <option value="electric_heat_pump">Heat Pump</option>
-              <option value="central_gas">Central Gas Furnace</option>
-              <option value="wood_stove">Wood / Pellet Stove</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
-          <div>
-            <label htmlFor="window-seal" className="block text-xs font-medium text-slate-600">
-              Window Sealing
-            </label>
-            <select
-              id="window-seal"
-              value={profile.windowDraftLevel}
-              onChange={(e) =>
-                onChangeProfile({
-                  ...profile,
-                  windowDraftLevel: e.target.value as WindowDraftLevel,
-                })
-              }
-              className="mt-1 min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-700 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            >
-              <option value="sealed">Tight / Weatherstripped</option>
-              <option value="moderate">Average Sealing</option>
-              <option value="drafty">Drafty / Older Frames</option>
-            </select>
-          </div>
+          <SelectField<WindowDraftLevel>
+            id="window-seal"
+            label="Window Sealing"
+            value={profile.windowDraftLevel}
+            options={WINDOW_DRAFT_OPTIONS}
+            onChange={(windowDraftLevel) => onChangeProfile({ ...profile, windowDraftLevel })}
+          />
 
           <div className="flex items-end">
             <label

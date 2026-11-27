@@ -1,19 +1,12 @@
 'use client';
 
-import { useState } from 'react';
-import { Send, AlertCircle } from 'lucide-react';
+import { AlertCircle, Send } from 'lucide-react';
+import { useAdvisorController } from '@/hooks/useAdvisorController';
 import type { AirQualityTelemetry, HouseholdProfile } from '@/lib/types';
 
 interface AdvisorPanelProps {
   profile: HouseholdProfile;
   telemetry: AirQualityTelemetry;
-}
-
-interface AdvisorResult {
-  answer: string;
-  directImpactSummary: string;
-  quickSteps: string[];
-  modelUsed: string;
 }
 
 const SAMPLE_QUESTIONS = [
@@ -23,40 +16,8 @@ const SAMPLE_QUESTIONS = [
 ];
 
 export default function AdvisorPanel({ profile, telemetry }: AdvisorPanelProps) {
-  const [question, setQuestion] = useState('');
-  const [isAsking, setIsAsking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<AdvisorResult | null>(null);
-
-  async function submitQuestion(text: string) {
-    const trimmed = text.trim();
-    if (trimmed.length < 4) {
-      setError('Please type a question with at least 4 characters.');
-      return;
-    }
-
-    setIsAsking(true);
-    setError(null);
-
-    try {
-      const res = await fetch('/api/ask', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: trimmed, profile, telemetry }),
-      });
-
-      const data = (await res.json()) as { result?: AdvisorResult; error?: string };
-      if (!res.ok || !data.result) {
-        setError(data.error ?? 'Could not get an answer from the advisor.');
-      } else {
-        setResult(data.result);
-      }
-    } catch {
-      setError('Network error while contacting the AirWise advisor.');
-    } finally {
-      setIsAsking(false);
-    }
-  }
+  const { question, setQuestion, isAsking, error, result, submitQuestion } =
+    useAdvisorController(profile, telemetry);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -77,11 +38,11 @@ export default function AdvisorPanel({ profile, telemetry }: AdvisorPanelProps) 
           Ask the Clean-Air Advisor
         </h2>
         <p className="mt-1 text-sm text-slate-600">
-          Ask about school commutes, mask selection, DIY indoor filtration, or safe outdoor timing for today’s conditions.
+          Ask about school commutes, mask selection, DIY indoor filtration, or safe outdoor timing
+          for today’s conditions.
         </p>
       </div>
 
-      {/* Quick practical prompts */}
       <div className="mt-4 flex flex-wrap gap-2">
         {SAMPLE_QUESTIONS.map((sample) => (
           <button

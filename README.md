@@ -44,19 +44,29 @@ Pure, side-effect-free TypeScript functions compute grounded physical indicators
 
 ---
 
-## 3. Architecture & How the Solution Works
+## 3. MVC Architecture & How the Solution Works
 
 ```text
-Browser Client (Next.js App Router + React 19)
- ├── HouseholdProfilePanel   ──▶ City presets, global geocoding search, household context (persisted in localStorage)
- ├── TelemetryOverview       ──▶ US AQI badge, 4-metric tabular readout, 24h PM2.5 SVG curve + accessible hourly table
- ├── GuidanceSection         ──▶ ARIA-wired category tabs (Routine / Indoor / Alternatives) + Commit Action toggles
- ├── ImpactLedger            ──▶ Real-time indoor exposure drop, CO2e & PM2.5 avoided, 10-household multiplier
- └── AdvisorPanel            ──▶ Context-aware family Q&A using current city telemetry & household setup
-        │
-        ├── GET  /api/air-quality  ──▶ Open-Meteo Geocoding + Air Quality + Weather APIs (5-min TTL cache + baseline fallback)
-        ├── POST /api/guidance     ──▶ Sanitized inputs ──▶ Gemini 3.1 Flash Lite (structured JSON plan)
-        └── POST /api/ask          ──▶ Sanitized inputs ──▶ Gemini 3.1 Flash Lite (concise contextual Q&A)
+Views (components/ & thin app/api/* adapters)
+ ├── AirWiseWorkspace        ──▶ Declarative workspace layout wired to useAirWiseController
+ ├── HouseholdProfilePanel   ──▶ City presets, search & household inputs (useCitySearchController)
+ ├── TelemetryOverview       ──▶ US AQI readout, inversion score + Pm25CurveChart & hourly table
+ ├── GuidanceSection         ──▶ ARIA category tabs + modular GuidanceActionCard grid
+ ├── ImpactLedger            ──▶ Real-time exposure drop, CO2e & PM2.5 avoided, 10-home ripple
+ └── AdvisorPanel            ──▶ Context-aware Q&A wired to useAdvisorController
+
+Controllers (hooks/ & lib/controllers/)
+ ├── hooks/useAirWiseController.ts      ──▶ Client state, async race guards & storage orchestration
+ ├── hooks/useCitySearchController.ts   ──▶ City lookup controller
+ ├── hooks/useAdvisorController.ts      ──▶ Contextual Q&A controller
+ └── lib/controllers/apiController.ts   ──▶ Next.js HTTP request controllers (GET / POST handlers)
+
+Models, Validators & Services (lib/)
+ ├── lib/domain/airQualityEngine.ts     ──▶ Pure AQI, inversion, ventilation, indoor & impact math
+ ├── lib/validators/payloadSanitizers.ts──▶ Strict input & localStorage schema validation
+ ├── lib/storage/workspaceStorage.ts    ──▶ Safe browser storage repository
+ ├── lib/telemetry.ts                   ──▶ Open-Meteo normalization, baseline fallback & LRU TelemetryCache
+ └── lib/gemini.ts                      ──▶ Server-only Gemini 3.1 Flash Lite client, retry/fallback & schemas
 ```
 
 ### End-to-End Flow
@@ -104,7 +114,7 @@ Browser Client (Next.js App Router + React 19)
 # Install dependencies
 npm install
 
-# Run automated test suite (23 tests across air quality math, presets, telemetry, Gemini helpers, and API routes)
+# Run automated test suite (25 tests across air quality math, presets, telemetry, storage, Gemini helpers, and API controllers)
 npm test
 
 # Run TypeScript type check & ESLint
