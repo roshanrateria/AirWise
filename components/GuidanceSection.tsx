@@ -33,6 +33,28 @@ export default function GuidanceSection({
   const filteredActions =
     plan?.actions.filter((a) => (activeTab === 'all' ? true : a.category === activeTab)) ?? [];
 
+  const tabs = [
+    { id: 'all', label: 'All Actions' },
+    { id: 'routine', label: 'Daily Routine' },
+    { id: 'indoor', label: 'Indoor Hacks' },
+    { id: 'alternative', label: 'Alternatives' },
+  ] as const;
+
+  function handleTabKeyDown(e: React.KeyboardEvent, idx: number) {
+    let nextIdx = idx;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = tabs.length - 1;
+    else return;
+
+    e.preventDefault();
+    const targetTab = tabs[nextIdx];
+    setActiveTab(targetTab.id);
+    const el = document.getElementById(`guidance-tab-${targetTab.id}`);
+    el?.focus();
+  }
+
   return (
     <section
       id="guidance"
@@ -55,22 +77,19 @@ export default function GuidanceSection({
           aria-label="Filter guidance actions"
           className="inline-flex w-fit flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1"
         >
-          {(
-            [
-              { id: 'all', label: 'All Actions' },
-              { id: 'routine', label: 'Daily Routine' },
-              { id: 'indoor', label: 'Indoor Hacks' },
-              { id: 'alternative', label: 'Alternatives' },
-            ] as const
-          ).map((tab) => {
+          {tabs.map((tab, idx) => {
             const selected = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
+                id={`guidance-tab-${tab.id}`}
                 type="button"
                 role="tab"
                 aria-selected={selected}
+                aria-controls="guidance-tabpanel"
+                tabIndex={selected ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(e) => handleTabKeyDown(e, idx)}
                 className={`min-h-[36px] rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
                   selected
                     ? 'bg-white text-slate-900 shadow-xs'
@@ -122,7 +141,12 @@ export default function GuidanceSection({
 
       {/* Populated Guidance Plan */}
       {!isLoading && plan && (
-        <div className="mt-5 space-y-6">
+        <div
+          id="guidance-tabpanel"
+          role="tabpanel"
+          aria-labelledby={`guidance-tab-${activeTab}`}
+          className="mt-5 space-y-6"
+        >
           {/* Brief Strategy Overview */}
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
             <p className="text-sm font-semibold text-slate-900">{plan.headline}</p>

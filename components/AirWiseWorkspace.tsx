@@ -8,6 +8,7 @@ import HouseholdProfilePanel from './HouseholdProfilePanel';
 import ImpactLedger from './ImpactLedger';
 import TelemetryOverview from './TelemetryOverview';
 import TopBar from './TopBar';
+import { sanitizeHouseholdProfile } from '@/lib/airQuality';
 import { CITY_PRESETS, DEFAULT_HOUSEHOLD_PROFILE } from '@/lib/cities';
 import type { AirQualityTelemetry, GuidancePlan, HouseholdProfile } from '@/lib/types';
 
@@ -31,8 +32,12 @@ export default function AirWiseWorkspace() {
   const [guidanceError, setGuidanceError] = useState<string | null>(null);
   const [hasHydrated, setHasHydrated] = useState(false);
 
+  const guidanceSeqRef = useRef(0);
+  const citySeqRef = useRef(0);
+
   const generateGuidance = useCallback(
     async (targetProfile: HouseholdProfile, targetTelemetry: AirQualityTelemetry) => {
+      const seq = ++guidanceSeqRef.current;
       setIsGeneratingPlan(true);
       setGuidanceError(null);
       try {
@@ -45,6 +50,7 @@ export default function AirWiseWorkspace() {
           }),
         });
         const data = (await res.json()) as { plan?: GuidancePlan; error?: string };
+        if (seq !== guidanceSeqRef.current) return;
         if (!res.ok || !data.plan) {
           setGuidanceError(data.error ?? 'Failed to generate air quality guidance.');
           return;
@@ -56,9 +62,13 @@ export default function AirWiseWorkspace() {
           // Ignore storage quota errors
         }
       } catch {
-        setGuidanceError('Network error while generating tailored guidance.');
+        if (seq === guidanceSeqRef.current) {
+          setGuidanceError('Network error while generating tailored guidance.');
+        }
       } finally {
-        setIsGeneratingPlan(false);
+        if (seq === guidanceSeqRef.current) {
+          setIsGeneratingPlan(false);
+        }
       }
     },
     []
@@ -74,6 +84,7 @@ export default function AirWiseWorkspace() {
       activeProfile: HouseholdProfile,
       fallbackTelemetry: AirQualityTelemetry
     ) => {
+      const seq = ++citySeqRef.current;
       setIsFetchingTelemetry(true);
       let nextTelemetry: AirQualityTelemetry = fallbackTelemetry;
       try {
@@ -82,6 +93,7 @@ export default function AirWiseWorkspace() {
         )}&city=${encodeURIComponent(cityName)}&country=${encodeURIComponent(country)}`;
         const res = await fetch(url);
         const data = (await res.json()) as { telemetry?: AirQualityTelemetry };
+        if (seq !== citySeqRef.current) return;
         if (res.ok && data.telemetry) {
           nextTelemetry = data.telemetry;
           setTelemetry(nextTelemetry);
@@ -89,10 +101,12 @@ export default function AirWiseWorkspace() {
       } catch {
         // Keep fallback telemetry if offline
       } finally {
-        setIsFetchingTelemetry(false);
+        if (seq === citySeqRef.current) {
+          setIsFetchingTelemetry(false);
+        }
       }
 
-      if (shouldRefreshPlan) {
+      if (seq === citySeqRef.current && shouldRefreshPlan) {
         await generateGuidance(activeProfile, nextTelemetry);
       }
     },
@@ -113,10 +127,10 @@ export default function AirWiseWorkspace() {
       try {
         const savedProfile = localStorage.getItem(PROFILE_STORAGE_KEY);
         if (savedProfile) {
-          const parsed = JSON.parse(savedProfile) as HouseholdProfile;
-          if (parsed && typeof parsed.cityName === 'string' && typeof parsed.latitude === 'number') {
-            initialProfile = parsed;
-            setProfile(parsed);
+          const sanitized = sanitizeHouseholdProfile(JSON.parse(savedProfile));
+          if (sanitized) {
+            initialProfile = sanitized;
+            setProfile(sanitized);
           }
         }
 
@@ -235,9 +249,26 @@ export default function AirWiseWorkspace() {
 
   return (
     <div id="top" className="min-h-screen flex flex-col bg-slate-50">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-teal-700 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+      >
+        Skip to main content
+      </a>
+
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {isFetchingTelemetry
+          ? `Loading air quality data for ${profile.cityName}.`
+          : isGeneratingPlan
+          ? `Updating tailored guidance for ${profile.cityName}.`
+          : plan
+          ? `Guidance ready for ${telemetry.cityName}, US AQI ${telemetry.usAqi}.`
+          : ''}
+      </div>
+
       <TopBar isGenerating={isGeneratingPlan} onGenerate={handleManualGenerate} />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+      <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
         {/* Clean Editorial Intro */}
         <motion.div
           initial={{ opacity: 0, y: 8 }}
@@ -301,7 +332,7 @@ export default function AirWiseWorkspace() {
               onClearAll={handleClearAllActions}
             />
 
-            <AdvisorPanel profile={profile} telemetry={telemetry} />
+            <AdvisorPanel key={profile.cityName} profile={profile} telemetry={telemetry} />
           </div>
         </div>
       </main>

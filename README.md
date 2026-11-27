@@ -1,57 +1,119 @@
 # AirWise — Urban Air Quality Assistant
 
-**Chosen Vertical:** `[Challenge 6] Urban Air Quality Assistant`
+[![Watch Demo on YouTube](https://img.shields.io/badge/YouTube-Watch%20Demo-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/h3cPTRMrOv8)
+[![Challenge 6](https://img.shields.io/badge/Challenge%206-Urban%20Air%20Quality%20Assistant-0F766E?style=for-the-badge)](https://youtu.be/h3cPTRMrOv8)
+[![Next.js 15](https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![React 19](https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Gemini 3.1 Flash Lite](https://img.shields.io/badge/Gemini-3.1%20Flash%20Lite-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 
-AirWise is a GenAI-powered decision assistant built for families and urban neighborhoods navigating severe winter smog and urban air pollution. It combines real-time local air quality and weather telemetry with household context to deliver actionable low-emission daily routines, indoor air quality hacks, and sustainable alternatives—while quantifying the direct health and emissions impact of every choice.
+**Chosen Vertical:** `[Challenge 6] Urban Air Quality Assistant`  
+**Demo Video:** [Watch the walkthrough on YouTube](https://youtu.be/h3cPTRMrOv8)
 
----
-
-## Approach & Logic
-
-Winter urban smog is driven by **thermal inversions** (cold surface air trapped under a warmer layer during calm winds) combined with morning/evening traffic peaks, gas/solid-fuel cooking, and residential heating. Generic AQI numbers alone do not tell a family *when* to open windows, *what* to change indoors, or *how much* a commute or stove swap reduces exposure and emissions.
-
-AirWise solves this in two coordinated layers:
-
-1. **Deterministic Atmospheric & Exposure Modeling (`lib/airQuality.ts`)**
-   - **US EPA AQI Classification (`classifyUsAqi`)**: Maps live US AQI values into standardized risk tiers with plain-language protective guidance.
-   - **Winter Thermal Inversion Risk (`assessWinterInversionRisk`)**: Evaluates wind speed, ambient temperature, and fine particulate concentration (`PM2.5`) to score how strongly pollutants are trapped at street level (`Low`, `Moderate`, `High`).
-   - **2-Hour Cleanest Ventilation Window (`findBestVentilationWindow`)**: Scans the 24-hour hourly forecast to locate the lowest average `PM2.5` window so families know the safest time to briefly cross-ventilate—or when to keep windows closed all day.
-   - **Indoor PM2.5 Infiltration Estimator (`estimateIndoorPm25`)**: Models indoor particulate levels using outdoor `PM2.5`, window sealing quality, indoor combustion sources (gas vs. induction vs. solid fuel; heating type), and HEPA filtration.
-   - **Direct Impact Ledger (`calculateHouseholdImpact`)**: Applies diminishing-returns multiplicative exposure reduction across committed household actions and aggregates daily/monthly `CO₂e` avoided (`kg`), local `PM2.5` emissions prevented (`mg/day`), and a 10-household neighborhood multiplier.
-
-2. **Cost- and Latency-Optimized GenAI Guidance (`lib/gemini.ts`)**
-   - Uses **`gemini-3.1-flash-lite`** (the fastest, lowest-cost Gemini model) exclusively on the server side via `@google/genai`.
-   - **Structured Prompt Engineering**: Rather than open-ended prose, `/api/guidance` injects exact numerical telemetry (city, `PM2.5`, `NO₂`, wind, temperature, inversion risk score, cleanest 2-hour window, and estimated indoor `PM2.5`) alongside the family's profile (household size, sensitive groups, commute mode/distance, cooking fuel, heating type, HEPA status, window draft level) into a strict JSON `responseSchema`.
-   - Every generated recommendation is constrained to 3 practical categories (`routine`, `indoor`, `alternative`) and must explicitly explain its **Direct Impact**, **Health Benefit**, and **Emissions Cut**.
-   - `/api/ask` provides a context-aware Q&A advisor so families can ask specific everyday questions (e.g., school sports timing, DIY Corsi-Rosenthal box-fan filters, gas stove exhaust timing).
+AirWise is a GenAI-powered decision assistant built to help families and urban neighborhoods navigate severe winter smog and urban air pollution. Rather than showing raw AQI numbers in isolation, AirWise combines real-time local atmospheric telemetry with household context to generate tailored **low-emission daily routines**, **indoor air quality hacks**, and **sustainable alternatives**—while clearly explaining and quantifying the direct health and emissions impact of every choice.
 
 ---
 
-## How the Solution Works
+## 1. Problem Statement Alignment
 
-1. **Select City & Household Profile**: Choose from winter-smog presets (New Delhi, Lahore, Salt Lake City, Kraków, London) or search any city worldwide via Open-Meteo Geocoding (`/api/air-quality?q=...`). Configure household size, sensitive members, commute, cooking fuel, heating type, window sealing, and HEPA purifier status (persisted in `localStorage`).
-2. **Inspect Live Telemetry & 24h Curve**: `/api/air-quality` fetches live `US AQI`, `PM2.5`, `PM10`, `NO₂`, `O₃`, temperature, wind speed, humidity, and a 24-hour hourly forecast from Open-Meteo (with regional winter baseline fallback if external APIs are unreachable).
-3. **Review Tailored Plan & Commit Actions**: `/api/guidance` calls `gemini-3.1-flash-lite` to generate 6 targeted actions across Daily Routine, Indoor Air Hacks, and Sustainable Alternatives.
-4. **Track Direct Impact**: Committing actions updates the **Direct Impact Ledger** in real time, showing estimated indoor `PM2.5` reduction (`µg/m³` and `%`), `kg CO₂e` saved, `mg PM2.5` avoided, and neighborhood ripple impact.
+Winter urban smog is amplified by **thermal inversions** (cold surface air trapped beneath warmer upper air under calm winds), morning and evening traffic peaks, residential heating, and indoor cooking combustion. Families need answers to concrete daily questions:
+- *When is the briefest, cleanest window to air out our home?*
+- *Which indoor hacks meaningfully cut fine particulates (`PM2.5`) and nitrogen dioxide (`NO₂`) on a budget?*
+- *What happens to our family's exposure and neighborhood emissions if we shift our commute, stove, or appliance timing?*
 
----
-
-## Assumptions Made
-
-- **Telemetry Source**: Open-Meteo Air Quality and Weather APIs provide free, unauthenticated global hourly forecasts; if external requests fail or are offline, deterministic winter baseline curves are used and clearly labeled in the UI.
-- **Exposure Modeling**: Indoor `PM2.5` estimates use simplified infiltration coefficients (`0.42` sealed, `0.62` moderate, `0.80` drafty), additive indoor cooking/heating spikes, and a `0.48` HEPA CADR multiplier to provide consistent directional comparisons rather than calibrated sensor measurements.
-- **Privacy & Persistence**: Household profiles and action commitments are stored locally in the browser (`localStorage`) with no user login required; `GEMINI_API_KEY` remains strictly server-side in Next.js API routes.
+AirWise bridges atmospheric data and everyday family decisions in one accessible workspace.
 
 ---
 
-## Running Locally & Testing
+## 2. Approach & Logic
 
-```bash
-npm install
-npx --yes tsx --test lib/airQuality.test.ts
-npm run lint
-npm run build
-npm run dev
+AirWise separates **deterministic environmental math** from **contextual GenAI synthesis**:
+
+### A. Deterministic Atmospheric & Exposure Engine (`lib/airQuality.ts`)
+Pure, side-effect-free TypeScript functions compute grounded physical indicators before any prompt is sent to the model:
+- **US EPA AQI Classification (`classifyUsAqi`)**: Maps `0–500+` US AQI values into standardized EPA tiers (`Good` through `Hazardous`) with accessible text labels, contrast pairings, and baseline health guidance.
+- **Winter Thermal Inversion Risk (`assessWinterInversionRisk`)**: Scores street-level pollutant trapping (`0–100`, `Low` / `Moderate` / `High`) from ambient wind speed (`km/h`), surface temperature (`°C`), and fine particulate concentration (`PM2.5`).
+- **2-Hour Cleanest Ventilation Window (`findBestVentilationWindow`)**: Slides a 2-hour window across the 24-hour hourly forecast to pinpoint the lowest-`PM2.5` afternoon mixing trough (or warns families to keep windows sealed all day if minimum `PM2.5` remains above `90 µg/m³`).
+- **Indoor `PM2.5` Infiltration Estimator (`estimateIndoorPm25`)**: Models baseline indoor `PM2.5` from outdoor concentration, window sealing factor (`0.42` tight, `0.62` moderate, `0.80` drafty), indoor combustion spikes (induction vs. gas vs. solid fuel; heat pump vs. gas vs. wood stove), and HEPA filtration attenuation (`0.48` multiplier).
+- **Direct Impact Ledger (`calculateHouseholdImpact`)**: Uses a diminishing-returns multiplicative exposure model ($1 - \prod_i (1 - r_i)$, capped at `85%`) across committed actions to calculate live indoor `PM2.5` reduction (`µg/m³` and `%`), daily/monthly `kg CO₂e` avoided, `mg PM2.5` emissions prevented, and a 10-household neighborhood block multiplier.
+
+### B. Cost- and Latency-Optimized GenAI Layer (`lib/gemini.ts`)
+- **Cheapest & Fastest Model Selection**: Uses **`gemini-3.1-flash-lite`** via the `@google/genai` SDK on the server side (`User-Agent: aistudio-build`), with bounded `maxOutputTokens` (`1600` for structured action plans, `600` for Q&A) and `14s` per-attempt timeouts. If `gemini-3.1-flash-lite` encounters transient `503` / `429` spikes, `withModelFallback` retries with backoff and falls back cleanly to `gemini-4-hydrogen` (`ThinkingLevel.LOW`) while surfacing human-readable status messages on failure.
+- **Prompt Engineering for High Quality on Lite Models**: Instead of asking open-ended questions, `/api/guidance` injects pre-computed atmospheric metrics (`US AQI`, `PM2.5`, `PM10`, `NO₂`, wind, temperature, inversion risk score, cleanest 2-hour window, estimated indoor `PM2.5`) alongside the family's exact profile into a strict JSON `responseSchema` (`Type.OBJECT`). The model outputs 6 non-generic actions across `routine`, `indoor`, and `alternative`, each paired with explicit **Direct Impact**, **Health Benefit**, **Emissions Cut**, and quantitative estimates.
+
+---
+
+## 3. Architecture & How the Solution Works
+
+```text
+Browser Client (Next.js App Router + React 19)
+ ├── HouseholdProfilePanel   ──▶ City presets, global geocoding search, household context (persisted in localStorage)
+ ├── TelemetryOverview       ──▶ US AQI badge, 4-metric tabular readout, 24h PM2.5 SVG curve + accessible hourly table
+ ├── GuidanceSection         ──▶ ARIA-wired category tabs (Routine / Indoor / Alternatives) + Commit Action toggles
+ ├── ImpactLedger            ──▶ Real-time indoor exposure drop, CO2e & PM2.5 avoided, 10-household multiplier
+ └── AdvisorPanel            ──▶ Context-aware family Q&A using current city telemetry & household setup
+        │
+        ├── GET  /api/air-quality  ──▶ Open-Meteo Geocoding + Air Quality + Weather APIs (5-min TTL cache + baseline fallback)
+        ├── POST /api/guidance     ──▶ Sanitized inputs ──▶ Gemini 3.1 Flash Lite (structured JSON plan)
+        └── POST /api/ask          ──▶ Sanitized inputs ──▶ Gemini 3.1 Flash Lite (concise contextual Q&A)
 ```
 
-Set `GEMINI_API_KEY` in `.env.local` (or Secrets in AI Studio) for live Gemini 3.1 Flash Lite guidance and advisor Q&A.
+### End-to-End Flow
+1. **Location & Context**: Select a winter-smog preset (`New Delhi`, `Lahore`, `Salt Lake City`, `Kraków`, `London`) or search any city worldwide via `/api/air-quality?q=...`. Configure household size, sensitive members, commute mode/distance, cooking fuel, heating system, window sealing, and HEPA status.
+2. **Live Telemetry & Smog Window**: `/api/air-quality` fetches hourly `PM2.5`, `US AQI`, `NO₂`, `O₃`, temperature, wind speed, and humidity from Open-Meteo (with a 5-minute bounded cache and regional winter baseline fallback if external APIs are unreachable).
+3. **Tailored Plan & Commitments**: `/api/guidance` generates 6 targeted recommendations. Committing actions updates the **Direct Impact Ledger** immediately in the browser.
+4. **Contextual Advisor**: `/api/ask` answers specific day-to-day family questions grounded in the selected city's live readings.
+
+---
+
+## 4. Engineering Quality: Security, Efficiency & Accessibility
+
+- **Security**:
+  - `GEMINI_API_KEY` is accessed strictly in server-side modules (`lib/gemini.ts`) and never exposed to client bundles.
+  - All API routes wrap JSON parsing safely (`400 Bad Request` on malformed payloads) and validate/clamp all inputs using `sanitizeHouseholdProfile` and `sanitizeTelemetry` in `lib/airQuality.ts`.
+  - Security headers (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`) are configured in `next.config.ts`.
+  - `localStorage` hydration passes through `sanitizeHouseholdProfile` to prevent crashes from corrupted or partial browser state.
+- **Efficiency**:
+  - Uses `gemini-3.1-flash-lite` with compact structured prompts, JSON `responseSchema`, and `maxOutputTokens` caps to minimize token cost and latency.
+  - Caches Open-Meteo telemetry responses for 5 minutes (bounded LRU-style 100-entry `Map`) and guards client async updates with sequence counters to avoid stale renders.
+- **Accessibility**:
+  - Includes a `Skip to main content` link, `aria-live="polite"` status announcements, semantic `<fieldset>`/`<legend>` groupings, and full `role="tablist"` / `role="tab"` / `role="tabpanel"` keyboard arrow navigation (`ArrowLeft`, `ArrowRight`, `Home`, `End`).
+  - Never signals air quality state by color alone (every AQI tier pairs color with an icon and explicit text label).
+  - Supplements the 24-hour SVG chart with an expandable, keyboard-accessible **Hourly Breakdown** data table (`View Hourly Breakdown`).
+
+---
+
+## 5. Assumptions Made
+
+- **Air Quality & Weather Telemetry**: Open-Meteo provides free, unauthenticated global air quality and weather forecasts; when external network access is unavailable, deterministic winter diurnal curves are used and clearly labeled as `Regional winter baseline`.
+- **Indoor Exposure Model**: Indoor `PM2.5` estimates rely on standardized infiltration factors (`0.42–0.80`), additive indoor combustion offsets, and a `0.48` HEPA reduction multiplier to show consistent directional impact rather than replacing calibrated physical air monitors.
+- **Estimated Action Savings**: Quantitative impact numbers (`exposureReductionPct`, `co2eSavedKgPerDay`, `pm25AvoidedMgPerDay`) are bounded estimates tailored to the household's fuel and commute profile for planning and educational comparison.
+- **Local-First Privacy**: Profiles, plans, and commitments persist locally in browser `localStorage` without requiring accounts or server-side PII storage.
+
+---
+
+## 6. Verification & Local Setup
+
+### Prerequisites
+- Node.js 20+
+- A Gemini API key set as `GEMINI_API_KEY` in `.env.local` (or configured via AI Studio Secrets).
+
+### Commands
+```bash
+# Install dependencies
+npm install
+
+# Run deterministic unit tests (classification, inversion risk, ventilation window, indoor math, sanitizers)
+npx --yes tsx --test lib/airQuality.test.ts
+
+# Run TypeScript type check & ESLint
+npx tsc --noEmit
+npm run lint
+
+# Build for production
+npm run build
+
+# Start development server on http://localhost:3000
+npm run dev
+```

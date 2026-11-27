@@ -99,8 +99,10 @@ export default function HouseholdProfilePanel({
       </div>
 
       {/* Quick Winter Smog City Presets */}
-      <div className="mt-4">
-        <span className="block text-xs font-medium text-slate-600">Winter Smog City Presets</span>
+      <fieldset className="mt-4">
+        <legend className="block text-xs font-medium text-slate-600">
+          Winter Smog City Presets
+        </legend>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {CITY_PRESETS.map((preset) => {
             const active = profile.cityId === preset.id;
@@ -129,7 +131,7 @@ export default function HouseholdProfilePanel({
             );
           })}
         </div>
-      </div>
+      </fieldset>
 
       {/* Custom City Search */}
       <form onSubmit={handleCitySearch} className="mt-4">
@@ -143,6 +145,8 @@ export default function HouseholdProfilePanel({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="e.g., Beijing, Milan, Denver"
+            aria-invalid={searchError ? true : undefined}
+            aria-describedby={searchError ? 'city-search-error' : undefined}
             className="min-h-[40px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
           />
           <button
@@ -156,7 +160,7 @@ export default function HouseholdProfilePanel({
           </button>
         </div>
         {searchError && (
-          <p role="alert" className="mt-1.5 text-xs text-rose-700">
+          <p id="city-search-error" role="alert" className="mt-1.5 text-xs text-rose-700">
             {searchError}
           </p>
         )}
@@ -226,8 +230,10 @@ export default function HouseholdProfilePanel({
       </div>
 
       {/* Sensitive Groups */}
-      <div className="mt-4">
-        <span className="block text-xs font-medium text-slate-600">Sensitive Household Members</span>
+      <fieldset className="mt-4">
+        <legend className="block text-xs font-medium text-slate-600">
+          Sensitive Household Members
+        </legend>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {SENSITIVE_GROUP_OPTIONS.map((opt) => {
             const active = profile.sensitiveGroups.includes(opt.id);
@@ -237,7 +243,7 @@ export default function HouseholdProfilePanel({
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggleSensitiveGroup(opt.id)}
-                className={`min-h-[36px] rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                className={`min-h-[36px] rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
                   active
                     ? 'border-teal-700 bg-teal-50 text-teal-900'
                     : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -248,7 +254,7 @@ export default function HouseholdProfilePanel({
             );
           })}
         </div>
-      </div>
+      </fieldset>
 
       {/* Commute, Cooking, Heating, Windows */}
       <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">

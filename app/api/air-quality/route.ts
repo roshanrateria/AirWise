@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { CITY_PRESETS } from '@/lib/cities';
 import type { AirQualityTelemetry, HourlyAirPoint } from '@/lib/types';
 
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 100;
+const telemetryCache = new Map<string, { telemetry: AirQualityTelemetry; expiresAt: number }>();
+
 function formatHourLabel(isoTime: string): string {
   const match = /T(\d{2}):/.exec(isoTime);
   if (!match) return isoTime;
@@ -94,6 +98,18 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  const cacheKey = `${latParam.toFixed(2)},${lonParam.toFixed(2)}`;
+  const cached = telemetryCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return NextResponse.json({
+      telemetry: {
+        ...cached.telemetry,
+        cityName: cityName || cached.telemetry.cityName,
+        country: country || cached.telemetry.country,
+      },
+    });
+  }
+
   try {
     const aqUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latParam}&longitude=${lonParam}&current=us_aqi,pm10,pm2_5,nitrogen_dioxide,ozone&hourly=pm2_5,us_aqi,nitrogen_dioxide&forecast_days=1&timezone=auto`;
     const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latParam}&longitude=${lonParam}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&timezone=auto`;
@@ -162,6 +178,15 @@ export async function GET(req: NextRequest) {
       source: 'open-meteo-live',
       hourly,
     };
+
+    if (telemetryCache.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = telemetryCache.keys().next().value;
+      if (oldestKey) telemetryCache.delete(oldestKey);
+    }
+    telemetryCache.set(cacheKey, {
+      telemetry,
+      expiresAt: Date.now() + CACHE_TTL_MS,
+    });
 
     return NextResponse.json({ telemetry });
   } catch {

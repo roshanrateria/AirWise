@@ -1,4 +1,5 @@
 import type {
+  AirQualityTelemetry,
   AqiClassification,
   CommuteMode,
   CookingFuel,
@@ -358,3 +359,86 @@ export function sanitizeHouseholdProfile(input: unknown): HouseholdProfile | nul
     windowDraftLevel,
   };
 }
+
+export function sanitizeTelemetry(input: unknown): AirQualityTelemetry | null {
+  if (!input || typeof input !== 'object') return null;
+  const obj = input as Record<string, unknown>;
+
+  const cityName = typeof obj.cityName === 'string' ? obj.cityName.trim().slice(0, 80) : '';
+  if (
+    !cityName ||
+    typeof obj.usAqi !== 'number' ||
+    typeof obj.pm25 !== 'number' ||
+    !Number.isFinite(obj.usAqi) ||
+    !Number.isFinite(obj.pm25)
+  ) {
+    return null;
+  }
+
+  const latitude =
+    typeof obj.latitude === 'number' && Number.isFinite(obj.latitude)
+      ? Math.max(-90, Math.min(90, obj.latitude))
+      : 0;
+  const longitude =
+    typeof obj.longitude === 'number' && Number.isFinite(obj.longitude)
+      ? Math.max(-180, Math.min(180, obj.longitude))
+      : 0;
+
+  const rawHourly = Array.isArray(obj.hourly) ? obj.hourly.slice(0, 24) : [];
+  const hourly: HourlyAirPoint[] = rawHourly
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+    .map((item, idx) => ({
+      time: typeof item.time === 'string' ? item.time.slice(0, 32) : `hour-${idx}`,
+      hourLabel: typeof item.hourLabel === 'string' ? item.hourLabel.slice(0, 12) : `${idx}:00`,
+      pm25:
+        typeof item.pm25 === 'number' && Number.isFinite(item.pm25)
+          ? Math.max(0, Math.min(2000, Math.round(item.pm25 * 10) / 10))
+          : 0,
+      usAqi:
+        typeof item.usAqi === 'number' && Number.isFinite(item.usAqi)
+          ? Math.max(0, Math.min(999, Math.round(item.usAqi)))
+          : 0,
+      no2:
+        typeof item.no2 === 'number' && Number.isFinite(item.no2)
+          ? Math.max(0, Math.min(2000, Math.round(item.no2)))
+          : 0,
+    }));
+
+  return {
+    cityName,
+    country: typeof obj.country === 'string' ? obj.country.trim().slice(0, 80) : '',
+    latitude,
+    longitude,
+    usAqi: Math.max(0, Math.min(999, Math.round(obj.usAqi))),
+    pm25: Math.max(0, Math.min(2000, Math.round(obj.pm25 * 10) / 10)),
+    pm10:
+      typeof obj.pm10 === 'number' && Number.isFinite(obj.pm10)
+        ? Math.max(0, Math.min(3000, Math.round(obj.pm10 * 10) / 10))
+        : 0,
+    no2:
+      typeof obj.no2 === 'number' && Number.isFinite(obj.no2)
+        ? Math.max(0, Math.min(2000, Math.round(obj.no2)))
+        : 0,
+    o3:
+      typeof obj.o3 === 'number' && Number.isFinite(obj.o3)
+        ? Math.max(0, Math.min(2000, Math.round(obj.o3)))
+        : 0,
+    temperatureC:
+      typeof obj.temperatureC === 'number' && Number.isFinite(obj.temperatureC)
+        ? Math.max(-60, Math.min(60, Math.round(obj.temperatureC * 10) / 10))
+        : 10,
+    windSpeedKmh:
+      typeof obj.windSpeedKmh === 'number' && Number.isFinite(obj.windSpeedKmh)
+        ? Math.max(0, Math.min(250, Math.round(obj.windSpeedKmh * 10) / 10))
+        : 5,
+    humidityPct:
+      typeof obj.humidityPct === 'number' && Number.isFinite(obj.humidityPct)
+        ? Math.max(0, Math.min(100, Math.round(obj.humidityPct)))
+        : 70,
+    updatedAt:
+      typeof obj.updatedAt === 'string' ? obj.updatedAt.slice(0, 40) : new Date().toISOString(),
+    source: obj.source === 'open-meteo-live' ? 'open-meteo-live' : 'regional-baseline',
+    hourly,
+  };
+}
+

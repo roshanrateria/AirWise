@@ -134,31 +134,33 @@ export default function AdvisorPanel({ profile, telemetry }: AdvisorPanelProps) 
         </div>
       )}
 
-      {isAsking && (
-        <div className="mt-4 space-y-2" aria-busy="true">
-          <div className="h-14 animate-pulse rounded-lg bg-slate-100" />
-          <div className="h-10 animate-pulse rounded-lg bg-slate-50" />
-        </div>
-      )}
-
-      {!isAsking && result && (
-        <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
-          <p className="text-sm leading-relaxed text-slate-900">{result.answer}</p>
-
-          <div className="mt-3 border-t border-slate-200 pt-3 text-xs text-slate-700">
-            <span className="font-semibold text-teal-900">Direct impact: </span>
-            {result.directImpactSummary}
+      <div aria-live="polite">
+        {isAsking && (
+          <div className="mt-4 space-y-2" aria-busy="true" aria-label="Loading advisor response">
+            <div className="h-14 animate-pulse rounded-lg bg-slate-100" />
+            <div className="h-10 animate-pulse rounded-lg bg-slate-50" />
           </div>
+        )}
 
-          {result.quickSteps.length > 0 && (
-            <ol className="mt-3 list-decimal space-y-1 pl-4 text-xs text-slate-700">
-              {result.quickSteps.map((step, i) => (
-                <li key={i}>{step}</li>
-              ))}
-            </ol>
-          )}
-        </div>
-      )}
+        {!isAsking && result && (
+          <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
+            <p className="text-sm leading-relaxed text-slate-900">{result.answer}</p>
+
+            <div className="mt-3 border-t border-slate-200 pt-3 text-xs text-slate-700">
+              <span className="font-semibold text-teal-900">Direct impact: </span>
+              {result.directImpactSummary}
+            </div>
+
+            {result.quickSteps.length > 0 && (
+              <ol className="mt-3 list-decimal space-y-1 pl-4 text-xs text-slate-700">
+                {result.quickSteps.map((step, i) => (
+                  <li key={i}>{step}</li>
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

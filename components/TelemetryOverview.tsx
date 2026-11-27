@@ -29,6 +29,7 @@ export default function TelemetryOverview({
   isLoading,
 }: TelemetryOverviewProps) {
   const [hoveredHourIdx, setHoveredHourIdx] = useState<number | null>(null);
+  const [showHourlyTable, setShowHourlyTable] = useState(false);
 
   const aqiInfo = classifyUsAqi(telemetry.usAqi);
   const inversion = assessWinterInversionRisk(
@@ -215,30 +216,32 @@ export default function TelemetryOverview({
               onMouseLeave={() => setHoveredHourIdx(null)}
             >
               {/* Cleanest ventilation band */}
-              <rect
-                x={bandStartX}
-                y={padTop}
-                width={bandWidth}
-                height={plotH}
-                fill="#0f766e"
-                fillOpacity="0.1"
-                rx="4"
-              />
-              <text
-                x={bandStartX + bandWidth / 2}
-                y={padTop + 12}
-                textAnchor="middle"
-                className="fill-teal-800 text-[9px] font-medium"
-              >
-                Cleanest Air
-              </text>
+              <g aria-hidden="true">
+                <rect
+                  x={bandStartX}
+                  y={padTop}
+                  width={bandWidth}
+                  height={plotH}
+                  fill="#0f766e"
+                  fillOpacity="0.1"
+                  rx="4"
+                />
+                <text
+                  x={bandStartX + bandWidth / 2}
+                  y={padTop + 12}
+                  textAnchor="middle"
+                  className="fill-teal-800 text-[9px] font-medium"
+                >
+                  Cleanest Air
+                </text>
+              </g>
 
               {/* Horizontal reference line at WHO 24h guideline (15 µg/m3) if within range */}
               {[0, 0.5, 1].map((frac) => {
                 const y = padTop + plotH * (1 - frac);
                 const val = Math.round(maxPm25 * frac);
                 return (
-                  <g key={frac}>
+                  <g key={frac} aria-hidden="true">
                     <line
                       x1={padX}
                       y1={y}
@@ -261,6 +264,7 @@ export default function TelemetryOverview({
 
               {/* PM2.5 polyline */}
               <polyline
+                aria-hidden="true"
                 fill="none"
                 stroke="#0f766e"
                 strokeWidth="2.25"
@@ -271,7 +275,7 @@ export default function TelemetryOverview({
 
               {/* Interactive hover points */}
               {points.map((p) => (
-                <g key={p.idx}>
+                <g key={p.idx} aria-hidden="true">
                   <circle
                     cx={p.x}
                     cy={p.y}
@@ -300,6 +304,7 @@ export default function TelemetryOverview({
                 .map((p) => (
                   <text
                     key={`lbl-${p.idx}`}
+                    aria-hidden="true"
                     x={p.x}
                     y={chartHeight - 6}
                     textAnchor="middle"
@@ -319,6 +324,56 @@ export default function TelemetryOverview({
                   PM2.5 {activePoint.point.pm25.toFixed(1)} µg/m³ · US AQI {activePoint.point.usAqi} · NO₂{' '}
                   {activePoint.point.no2} µg/m³
                 </span>
+              </div>
+            )}
+
+            <div className="mt-3 flex justify-end">
+              <button
+                type="button"
+                aria-expanded={showHourlyTable}
+                aria-controls="hourly-air-table"
+                onClick={() => setShowHourlyTable((prev) => !prev)}
+                className="min-h-[34px] rounded-md border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              >
+                {showHourlyTable ? 'Hide Hourly Table' : 'View Hourly Breakdown'}
+              </button>
+            </div>
+
+            {showHourlyTable && (
+              <div
+                id="hourly-air-table"
+                className="mt-3 max-h-56 overflow-y-auto rounded-lg border border-slate-200"
+              >
+                <table className="w-full text-left text-xs">
+                  <thead className="sticky top-0 bg-slate-100 text-slate-700">
+                    <tr>
+                      <th scope="col" className="px-3 py-2 font-medium">
+                        Hour
+                      </th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">
+                        PM2.5 (µg/m³)
+                      </th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">
+                        US AQI
+                      </th>
+                      <th scope="col" className="px-3 py-2 text-right font-medium">
+                        NO₂ (µg/m³)
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 font-mono-tabular">
+                    {hourly.map((row) => (
+                      <tr key={row.time} className="hover:bg-slate-50">
+                        <td className="px-3 py-1.5 text-slate-900">{row.hourLabel}</td>
+                        <td className="px-3 py-1.5 text-right text-slate-800">
+                          {row.pm25.toFixed(1)}
+                        </td>
+                        <td className="px-3 py-1.5 text-right text-slate-800">{row.usAqi}</td>
+                        <td className="px-3 py-1.5 text-right text-slate-800">{row.no2}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>

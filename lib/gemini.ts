@@ -40,6 +40,20 @@ function formatReadableGeminiError(err: unknown): string {
   return 'Unable to reach the AI guidance service right now. Please try again.';
 }
 
+async function withTimeout<T>(promise: Promise<T>, timeoutMs = 14000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Request timed out')), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function withModelFallback<T>(
   runWithModel: (modelName: string) => Promise<T>
 ): Promise<{ result: T; modelUsed: string }> {
@@ -48,7 +62,7 @@ async function withModelFallback<T>(
 
   for (let i = 0; i < models.length; i++) {
     try {
-      const result = await runWithModel(models[i]);
+      const result = await withTimeout(runWithModel(models[i]), 14000);
       return { result, modelUsed: models[i] };
     } catch (err) {
       lastError = err;
@@ -57,6 +71,7 @@ async function withModelFallback<T>(
         msg.includes('503') ||
         msg.includes('UNAVAILABLE') ||
         msg.includes('429') ||
+        msg.includes('timed out') ||
         msg.includes('fetch');
       if (!isTransient || i === models.length - 1) {
         break;
@@ -108,6 +123,7 @@ export async function generateTailoredGuidance(
       contents: prompt,
       config: {
         systemInstruction,
+        maxOutputTokens: 1600,
         ...(modelName === FALLBACK_FAST_MODEL
           ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
           : {}),
@@ -198,6 +214,7 @@ export async function generateTailoredGuidance(
   }
 
   const parsed = JSON.parse(rawText) as Omit<GuidancePlan, 'modelUsed' | 'generatedAt'>;
+  const usedIds = new Set<string>();
   const normalizedActions = (Array.isArray(parsed.actions) ? parsed.actions : []).map((a, idx) => {
     const validCat =
       a.category === 'routine' || a.category === 'indoor' || a.category === 'alternative'
@@ -212,9 +229,16 @@ export async function generateTailoredGuidance(
         ? a.difficulty
         : 'Zero-Cost';
 
+    const baseId =
+      a.id && typeof a.id === 'string' && a.id.trim().length > 0
+        ? a.id.trim().slice(0, 48)
+        : `action-${idx + 1}`;
+    const uniqueId = usedIds.has(baseId) ? `${baseId}-${idx + 1}` : baseId;
+    usedIds.add(uniqueId);
+
     return {
       ...a,
-      id: a.id && typeof a.id === 'string' ? a.id : `action-${idx + 1}`,
+      id: uniqueId,
       category: validCat,
       difficulty: validDiff,
       exposureReductionPct: Math.min(60, Math.max(5, Math.round(Number(a.exposureReductionPct) || 15))),
@@ -271,6 +295,7 @@ export async function askAirQualityAdvisor(
       contents: prompt,
       config: {
         systemInstruction,
+        maxOutputTokens: 600,
         ...(modelName === FALLBACK_FAST_MODEL
           ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
           : {}),

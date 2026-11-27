@@ -7,17 +7,20 @@ import {
   estimateIndoorPm25,
   findBestVentilationWindow,
   sanitizeHouseholdProfile,
+  sanitizeTelemetry,
 } from './airQuality';
 import { CITY_PRESETS, DEFAULT_HOUSEHOLD_PROFILE } from './cities';
 import type { GuidanceAction } from './types';
 
-test('classifyUsAqi maps standard US EPA tiers accurately', () => {
+test('classifyUsAqi maps standard US EPA tiers accurately and handles invalid numbers safely', () => {
   assert.equal(classifyUsAqi(35).level, 'good');
   assert.equal(classifyUsAqi(88).level, 'moderate');
   assert.equal(classifyUsAqi(138).level, 'sensitive');
   assert.equal(classifyUsAqi(175).level, 'unhealthy');
   assert.equal(classifyUsAqi(248).level, 'very_unhealthy');
   assert.equal(classifyUsAqi(340).level, 'hazardous');
+  assert.equal(classifyUsAqi(-15).level, 'good');
+  assert.equal(classifyUsAqi(Number.NaN).level, 'good');
 });
 
 test('assessWinterInversionRisk detects high inversion risk on cold calm smoggy days', () => {
@@ -30,15 +33,21 @@ test('assessWinterInversionRisk detects high inversion risk on cold calm smoggy 
   assert.ok(low.score < 40);
 });
 
-test('findBestVentilationWindow locates the lowest 2-hour PM2.5 window', () => {
+test('findBestVentilationWindow locates lowest 2-hour PM2.5 window and handles edge arrays', () => {
   const delhi = CITY_PRESETS[0].baselineTelemetry.hourly;
   const window = findBestVentilationWindow(delhi);
   assert.ok(window.avgPm25 > 0);
-  assert.ok(window.startLabel.length > 0);
-  assert.ok(window.endLabel.length > 0);
-  // Midday dip in our curve is around 1 PM - 3 PM
   assert.equal(window.startLabel, '1 PM');
   assert.equal(window.endLabel, '2 PM');
+
+  const emptyWindow = findBestVentilationWindow([]);
+  assert.equal(emptyWindow.startLabel, '1 PM');
+
+  const singleWindow = findBestVentilationWindow([
+    { time: '2026-11-27T14:00', hourLabel: '2 PM', pm25: 18.5, usAqi: 64, no2: 20 },
+  ]);
+  assert.equal(singleWindow.startLabel, '2 PM');
+  assert.equal(singleWindow.avgPm25, 18.5);
 });
 
 test('estimateIndoorPm25 reflects HEPA filtration and cooking fuel impact', () => {
@@ -57,7 +66,7 @@ test('estimateIndoorPm25 reflects HEPA filtration and cooking fuel impact', () =
   assert.ok(withHepaInduction < noHepaGas);
 });
 
-test('calculateHouseholdImpact applies diminishing returns and scales emissions accurately', () => {
+test('calculateHouseholdImpact applies diminishing returns, handles zero checks, and caps at 85%', () => {
   const sampleActions: GuidanceAction[] = [
     {
       id: 'a1',
@@ -87,15 +96,41 @@ test('calculateHouseholdImpact applies diminishing returns and scales emissions 
       pm25AvoidedMgPerDay: 140,
       difficulty: 'Habit Shift',
     },
+    {
+      id: 'a3',
+      category: 'routine',
+      title: 'Shift errands and combine trips',
+      timeWindow: '1 PM - 3 PM',
+      steps: 'Run errands during midday dip.',
+      directImpact: 'Reduces cold-start tailpipe emissions.',
+      healthBenefit: 'Avoids rush-hour fumes.',
+      emissionSavings: '1.0 kg CO2e saved daily.',
+      exposureReductionPct: 60,
+      co2eSavedKgPerDay: 1.0,
+      pm25AvoidedMgPerDay: 40,
+      difficulty: 'Zero-Cost',
+    },
   ];
 
+  const zeroImpact = calculateHouseholdImpact(sampleActions, [], 180, DEFAULT_HOUSEHOLD_PROFILE);
+  assert.equal(zeroImpact.completedCount, 0);
+  assert.equal(zeroImpact.indoorExposureReductionPct, 0);
+
   const impact = calculateHouseholdImpact(sampleActions, ['a1', 'a2'], 180, DEFAULT_HOUSEHOLD_PROFILE);
-  // 1 - (0.6 * 0.75) = 0.55 => 55%
   assert.equal(impact.indoorExposureReductionPct, 55);
   assert.equal(impact.co2eSavedKgPerDay, 3.6);
   assert.equal(impact.co2eSavedKgPerMonth, 108);
   assert.equal(impact.pm25AvoidedMgPerDay, 160);
   assert.equal(impact.communityTenHouseholdCo2eKgMonth, 1080);
+
+  const cappedImpact = calculateHouseholdImpact(
+    sampleActions,
+    ['a1', 'a2', 'a3'],
+    180,
+    DEFAULT_HOUSEHOLD_PROFILE
+  );
+  // 1 - (0.6 * 0.75 * 0.4) = 0.82 => 82% (never exceeds 85%)
+  assert.ok(cappedImpact.indoorExposureReductionPct <= 85);
 });
 
 test('sanitizeHouseholdProfile rejects invalid coordinates and clamps out-of-range fields', () => {
@@ -122,4 +157,36 @@ test('sanitizeHouseholdProfile rejects invalid coordinates and clamps out-of-ran
   assert.equal(valid.householdSize, 12);
   assert.equal(valid.commuteDistanceKm, 0);
   assert.deepEqual(valid.sensitiveGroups, ['children']);
+});
+
+test('sanitizeTelemetry validates and bounds telemetry fields and hourly points', () => {
+  assert.equal(sanitizeTelemetry(null), null);
+  assert.equal(sanitizeTelemetry({ cityName: 'Delhi', usAqi: 'bad', pm25: 10 }), null);
+
+  const valid = sanitizeTelemetry({
+    cityName: 'Lahore',
+    country: 'Pakistan',
+    latitude: 31.5,
+    longitude: 74.3,
+    usAqi: 1200,
+    pm25: -4,
+    pm10: 150,
+    no2: 60,
+    temperatureC: 100,
+    windSpeedKmh: -2,
+    humidityPct: 120,
+    hourly: [
+      { time: '2026-11-27T00:00', hourLabel: '12 AM', pm25: 90.4, usAqi: 170, no2: 40 },
+      'invalid-entry',
+    ],
+  });
+
+  assert.ok(valid);
+  assert.equal(valid.usAqi, 999);
+  assert.equal(valid.pm25, 0);
+  assert.equal(valid.temperatureC, 60);
+  assert.equal(valid.windSpeedKmh, 0);
+  assert.equal(valid.humidityPct, 100);
+  assert.equal(valid.hourly.length, 1);
+  assert.equal(valid.hourly[0].hourLabel, '12 AM');
 });
